@@ -3,6 +3,7 @@ import random
 from pathlib import Path
 from playwright.async_api import async_playwright
 from datetime import datetime
+from scraper.config import USER_AGENTS
 
 class BaseScraper:
     def __init__(self, name: str):
@@ -11,6 +12,7 @@ class BaseScraper:
         self.data_dir.mkdir(exist_ok=True)
 
     async def random_delay(self, min_sec: float = 4.0, max_sec: float = 11.0):
+        """Уважительная задержка"""
         delay = random.uniform(min_sec, max_sec)
         await asyncio.sleep(delay)
         return delay
