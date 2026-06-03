@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/lib/auth-context";
+import { Toaster } from "sonner";
 
 function NotFoundComponent() {
   return (
@@ -113,15 +114,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Outlet />
-        <SonnerToaster />
+        <Toaster position="top-center" richColors closeButton />
       </AuthProvider>
     </QueryClientProvider>
   );
-}
-
-function SonnerToaster() {
-  // Подгружаем тостер только на клиенте
-  if (typeof window === "undefined") return null;
-  const { Toaster } = require("sonner");
-  return <Toaster position="top-center" richColors closeButton />;
 }
