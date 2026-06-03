@@ -51,7 +51,7 @@ function SearchPage() {
   });
 
   function update(patch: Partial<z.infer<typeof searchSchema>>) {
-    navigate({ search: (s) => ({ ...s, ...patch }) });
+    navigate({ search: (s: z.infer<typeof searchSchema>) => ({ ...s, ...patch }) });
   }
 
   const filterPanel = (

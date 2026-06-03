@@ -113,7 +113,15 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Outlet />
+        <SonnerToaster />
       </AuthProvider>
     </QueryClientProvider>
   );
+}
+
+function SonnerToaster() {
+  // Подгружаем тостер только на клиенте
+  if (typeof window === "undefined") return null;
+  const { Toaster } = require("sonner");
+  return <Toaster position="top-center" richColors closeButton />;
 }
