@@ -22,19 +22,46 @@ export const Route = createFileRoute("/product/$slug")({
     if (!data.product) throw notFound();
     return data;
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData?.product
-      ? [
-          { title: `${loaderData.product.name} — цены в магазинах Москвы | Ценомер` },
-          {
-            name: "description",
-            content: `Сравнение цен на ${loaderData.product.name} в Перекрёстке, Пятёрочке, Магните и Ленте.`,
-          },
-          { property: "og:title", content: loaderData.product.name },
-          { property: "og:image", content: loaderData.product.image_url ?? "" },
-        ]
-      : [{ title: "Товар — Ценомер" }],
-  }),
+  head: ({ loaderData }) => {
+    const p = loaderData?.product;
+    if (!p) return { meta: [{ title: "Товар — Ценомер" }] };
+    const title = `${p.name} — цены в Москве от ${p.best_price ? Math.round(p.best_price) + " ₽" : "—"} | Ценомер`;
+    const description = `Сравнение цен на ${p.name} в Перекрёстке, Пятёрочке, Магните и Ленте. ${p.offers.length} магазинов, обновление каждые 6 часов.`;
+    const ldJson = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: p.name,
+      ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}),
+      ...(p.image_url ? { image: p.image_url } : {}),
+      ...(p.offers.length > 0 && p.best_price && p.max_price
+        ? {
+            offers: {
+              "@type": "AggregateOffer",
+              priceCurrency: "RUB",
+              lowPrice: p.best_price,
+              highPrice: p.max_price,
+              offerCount: p.offers.length,
+            },
+          }
+        : {}),
+    };
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: p.name },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "product" },
+        ...(p.image_url
+          ? [
+              { property: "og:image", content: p.image_url },
+              { name: "twitter:image", content: p.image_url },
+            ]
+          : []),
+      ],
+      scripts: [{ type: "application/ld+json", children: JSON.stringify(ldJson) }],
+    };
+  },
   component: ProductPage,
   errorComponent: ({ error }) => <div className="p-8 text-center text-destructive">{error.message}</div>,
   notFoundComponent: () => (

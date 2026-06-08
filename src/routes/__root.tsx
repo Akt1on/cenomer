@@ -70,29 +70,53 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
+const SITE_DESCRIPTION =
+  "Сравнивайте цены на продукты в Перекрёстке, Пятёрочке, Магните и Ленте. Самая низкая цена за 1 клик. Обновление каждые 6 часов.";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Ценомер — лучший агрегатор цен на продукты в Москве" },
-      {
-        name: "description",
-        content:
-          "Сравнивайте цены на продукты в Перекрёстке, Пятёрочке, Магните и Ленте. Самая низкая цена за 1 клик.",
-      },
+      { title: "Ценомер — агрегатор цен на продукты в Москве и МО" },
+      { name: "description", content: SITE_DESCRIPTION },
       { name: "theme-color", content: "#16a34a" },
-      { property: "og:title", content: "Ценомер — лучший агрегатор цен на продукты в Москве" },
-      { property: "og:description", content: "Moscow Prices is a web app that finds the lowest prices on groceries and everyday goods in Moscow and the Moscow region." },
+      { property: "og:site_name", content: "Ценомер" },
+      { property: "og:locale", content: "ru_RU" },
       { property: "og:type", content: "website" },
-      { name: "twitter:title", content: "Ценомер — лучший агрегатор цен на продукты в Москве" },
-      { name: "description", content: "Moscow Prices is a web app that finds the lowest prices on groceries and everyday goods in Moscow and the Moscow region." },
-      { name: "twitter:description", content: "Moscow Prices is a web app that finds the lowest prices on groceries and everyday goods in Moscow and the Moscow region." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/49843427-29d8-44a5-b271-212947784cb7/id-preview-8a130d09--22797235-15ac-4a59-a761-e73fc6a8b1da.lovable.app-1780521032001.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/49843427-29d8-44a5-b271-212947784cb7/id-preview-8a130d09--22797235-15ac-4a59-a761-e73fc6a8b1da.lovable.app-1780521032001.png" },
+      { property: "og:title", content: "Ценомер — агрегатор цен на продукты в Москве и МО" },
+      { property: "og:description", content: SITE_DESCRIPTION },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Ценомер — агрегатор цен на продукты в Москве и МО" },
+      { name: "twitter:description", content: SITE_DESCRIPTION },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap",
+      },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "Ценомер",
+          url: "https://cenomer.lovable.app",
+          description: SITE_DESCRIPTION,
+          inLanguage: "ru-RU",
+          potentialAction: {
+            "@type": "SearchAction",
+            target: "https://cenomer.lovable.app/search?q={search_term_string}",
+            "query-input": "required name=search_term_string",
+          },
+        }),
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
