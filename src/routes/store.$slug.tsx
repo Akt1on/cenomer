@@ -141,11 +141,11 @@ function StorePage() {
             </div>
             <div className="flex-1">
               <h1 className="font-display text-3xl font-bold tracking-tight">{store.name}</h1>
-              {store.website_url && (
-                <a href={store.website_url} target="_blank" rel="noopener noreferrer"
+              {store.website && (
+                <a href={store.website} target="_blank" rel="noopener noreferrer"
                   className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
                   <ExternalLink className="h-3.5 w-3.5" />
-                  {store.website_url.replace(/^https?:\/\/(www\.)?/, "")}
+                  {store.website.replace(/^https?:\/\/(www\.)?/, "")}
                 </a>
               )}
             </div>
