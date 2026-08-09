@@ -75,11 +75,12 @@ function ReferralPage() {
     if (!promoInput.trim()) return;
     setActivating(true);
     try {
-      const { data: result, error } = await supabase.rpc("activate_referral", {
+      const { data: rpcData, error } = await supabase.rpc("activate_referral", {
         referral_code: promoInput.trim().toUpperCase(),
       });
       if (error) throw error;
-      if (result?.error) {
+      const result = (rpcData ?? {}) as { error?: string; message?: string };
+      if (result.error) {
         toast.error(result.error);
       } else {
         hapticSuccess();
@@ -87,6 +88,7 @@ function ReferralPage() {
         setPromoInput("");
         await loadData();
       }
+
     } catch (e: any) {
       toast.error(e.message ?? "Ошибка активации");
     } finally {
