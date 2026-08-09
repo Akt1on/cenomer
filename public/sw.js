@@ -45,19 +45,30 @@ self.addEventListener("fetch", (e) => {
   const { request } = e;
   const url = new URL(request.url);
 
-  // Игнорируем не-GET и внешние запросы (Supabase, analytics)
+  // Только GET и только свой origin
   if (request.method !== "GET") return;
-  if (!url.origin.includes(self.location.hostname) && !url.pathname.startsWith("/_server/")) return;
+  if (url.origin !== self.location.origin) return;
+
+  // Служебные пути дев-сервера и HMR не трогаем
+  if (
+    url.pathname.startsWith("/@") ||
+    url.pathname.startsWith("/src/") ||
+    url.pathname.startsWith("/node_modules/") ||
+    url.searchParams.has("t") ||
+    url.pathname === "/sw.js"
+  ) {
+    return;
+  }
 
   // API / Server Functions → Network-first, fallback → кэш
-  if (url.pathname.startsWith("/_server/") || url.pathname.startsWith("/api/")) {
+  if (url.pathname.startsWith("/_server") || url.pathname.startsWith("/api/")) {
     e.respondWith(networkFirstDataStrategy(request));
     return;
   }
 
   // Статика (JS, CSS, шрифты, картинки) → Cache-first
   if (
-    url.pathname.match(/\.(js|css|woff2?|png|jpg|svg|ico)$/) ||
+    /\.(js|css|woff2?|png|jpg|jpeg|webp|svg|ico)$/.test(url.pathname) ||
     url.pathname.startsWith("/assets/")
   ) {
     e.respondWith(cacheFirstStaticStrategy(request));
@@ -65,8 +76,11 @@ self.addEventListener("fetch", (e) => {
   }
 
   // HTML-навигация → Network-first с офлайн-фоллбэком
-  e.respondWith(networkFirstWithOfflineFallback(request));
+  if (request.mode === "navigate") {
+    e.respondWith(networkFirstWithOfflineFallback(request));
+  }
 });
+
 
 // Network-first для данных
 async function networkFirstDataStrategy(request) {
