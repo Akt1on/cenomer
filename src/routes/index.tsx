@@ -54,7 +54,7 @@ const KEYWORD_CATEGORY: Record<string, string> = {
   овощи: "ovoshi", помидоры: "ovoshi", огурцы: "ovoshi",
 };
 
-interface CategoryItem { id: string; slug: string; name: string; icon: string; }
+interface CategoryItem { id: string; slug: string; name: string; icon: string | null; }
 
 function PersonalizedCategories({ allCategories }: { allCategories: CategoryItem[] }) {
   const personalizedSlugs = useMemo(() => {
