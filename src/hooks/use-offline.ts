@@ -5,18 +5,22 @@
  */
 import { useEffect, useState } from "react";
 
+declare const __APP_VERSION__: string;
+
 export function useOffline() {
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  // На сервере navigator.onLine недоступен → стартуем как «онлайн»,
+  // реальное состояние читаем после гидратации.
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
-    const onOnline = () => setIsOffline(false);
-    const onOffline = () => setIsOffline(true);
+    const sync = () => setIsOffline(!navigator.onLine);
+    sync();
 
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
     return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
     };
   }, []);
 
@@ -28,15 +32,23 @@ export function registerServiceWorker() {
   if (typeof window === "undefined") return;
   if (!("serviceWorker" in navigator)) return;
 
-  window.addEventListener("load", async () => {
-    try {
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      console.log("[SW] Зарегистрирован:", reg.scope);
+  const version =
+    typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
 
-      // Проверяем обновление каждые 60 минут
-      setInterval(() => reg.update(), 60 * 60 * 1000);
+  const register = async () => {
+    try {
+      const reg = await navigator.serviceWorker.register(
+        `/sw.js?v=cenomer-${version}`,
+        { scope: "/" },
+      );
+      // Проверяем обновление каждый час
+      setInterval(() => void reg.update(), 60 * 60 * 1000);
     } catch (err) {
       console.warn("[SW] Ошибка регистрации:", err);
     }
-  });
+  };
+
+  if (document.readyState === "complete") void register();
+  else window.addEventListener("load", () => void register());
 }
+
