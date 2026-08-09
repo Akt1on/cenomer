@@ -44,7 +44,7 @@ function ComparePage() {
   const { slugs: slugsParam } = Route.useSearch();
   const navigate = useNavigate();
   const { addItem } = useShoppingList();
-  const slugs = slugsParam.split(",").filter(Boolean).slice(0, 4);
+  const slugs: string[] = String(slugsParam ?? "").split(",").filter(Boolean).slice(0, 4);
   const results = useProductsBySlug(slugs);
   // ✅ FIX 5.6: отслеживаем какие slugs вернули null (товар не найден)
   const products = results
