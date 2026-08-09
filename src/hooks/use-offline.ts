@@ -31,6 +31,9 @@ export function useOffline() {
 export function registerServiceWorker() {
   if (typeof window === "undefined") return;
   if (!("serviceWorker" in navigator)) return;
+  // В dev SW мешает HMR
+  if (import.meta.env.DEV) return;
+
 
   const version =
     typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
