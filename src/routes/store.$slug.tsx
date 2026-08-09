@@ -83,12 +83,25 @@ const getStoreData = createServerFn({ method: "GET" })
   });
 
 export const Route = createFileRoute("/store/$slug")({
-  loaderDeps: ({ params }) => ({ slug: params.slug }),
-  loader: ({ context, deps }) =>
+  loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(
-      queryOptions({ queryKey: ["store", deps.slug], queryFn: () => getStoreData({ data: { slug: deps.slug } }) })
+      queryOptions({ queryKey: ["store", params.slug], queryFn: () => getStoreData({ data: { slug: params.slug } }) })
     ),
-  head: ({ params }) => ({ meta: [{ title: `${params.slug} — Ценомер` }] }),
+  head: ({ params }) => {
+    const title = `Цены в магазине ${params.slug} — Ценомер`;
+    const description = `Актуальные цены, акции и скидки сети ${params.slug} в Москве и области. Сравните с другими магазинами на Ценомере.`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+    };
+  },
+
   component: () => <Suspense fallback={<div className="min-h-screen bg-background"><SiteHeader compact /><div className="p-4"><ProductGridSkeleton /></div></div>}><StorePage /></Suspense>,
 });
 
