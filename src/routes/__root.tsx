@@ -80,7 +80,12 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
+const SITE_TITLE = "Ценомер — сравнение цен на продукты в Москве";
+const SITE_DESCRIPTION =
+  "Сравнивайте цены на продукты в Перекрёстке, Пятёрочке, Магните и Ленте. Находите самую низкую цену за один клик и следите за скидками.";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+
   head: () => ({
     meta: [
       { charSet: "utf-8" },
