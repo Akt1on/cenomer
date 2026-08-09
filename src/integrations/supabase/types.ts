@@ -41,6 +41,33 @@ export type Database = {
         }
         Relationships: []
       }
+      device_tokens: {
+        Row: {
+          created_at: string
+          id: string
+          platform: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          platform?: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          platform?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       favorites: {
         Row: {
           created_at: string
@@ -143,6 +170,7 @@ export type Database = {
       }
       products: {
         Row: {
+          best_price: number | null
           brand: string | null
           category_id: string | null
           created_at: string
@@ -155,6 +183,7 @@ export type Database = {
           volume: string | null
         }
         Insert: {
+          best_price?: number | null
           brand?: string | null
           category_id?: string | null
           created_at?: string
@@ -167,6 +196,7 @@ export type Database = {
           volume?: string | null
         }
         Update: {
+          best_price?: number | null
           brand?: string | null
           category_id?: string | null
           created_at?: string
@@ -206,6 +236,75 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+        }
+        Relationships: []
+      }
+      referral_rewards: {
+        Row: {
+          expires_at: string | null
+          granted_at: string
+          id: string
+          referred_id: string
+          referrer_id: string
+          reward_type: string
+        }
+        Insert: {
+          expires_at?: string | null
+          granted_at?: string
+          id?: string
+          referred_id: string
+          referrer_id: string
+          reward_type?: string
+        }
+        Update: {
+          expires_at?: string | null
+          granted_at?: string
+          id?: string
+          referred_id?: string
+          referrer_id?: string
+          reward_type?: string
+        }
+        Relationships: []
+      }
+      referrals: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          invited_by: string | null
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          invited_by?: string | null
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          invited_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      search_stats: {
+        Row: {
+          count: number
+          query: string
+          updated_at: string
+        }
+        Insert: {
+          count?: number
+          query: string
+          updated_at?: string
+        }
+        Update: {
+          count?: number
+          query?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -290,11 +389,81 @@ export type Database = {
         }
         Relationships: []
       }
+      subscriptions: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          id: string
+          plan: string
+          source: string
+          starts_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          plan?: string
+          source?: string
+          starts_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          plan?: string
+          source?: string
+          starts_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      activate_referral: { Args: { referral_code: string }; Returns: Json }
+      get_product_best_price: {
+        Args: { p_product_id: string }
+        Returns: number
+      }
+      get_store_rating: {
+        Args: { days?: number }
+        Returns: {
+          avg_price: number
+          category_id: string
+          cnt: number
+          store_id: string
+        }[]
+      }
+      get_top_searches: {
+        Args: { lim?: number }
+        Returns: {
+          count: number
+          query: string
+        }[]
+      }
+      get_weekly_deals: {
+        Args: { lim?: number }
+        Returns: {
+          best_price: number
+          id: string
+          image_url: string
+          max_price: number
+          name: string
+          slug: string
+        }[]
+      }
+      increment_search_stat: {
+        Args: { search_query: string }
+        Returns: undefined
+      }
+      is_price_historical_min: {
+        Args: { p_current_price: number; p_days?: number; p_product_id: string }
+        Returns: boolean
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }

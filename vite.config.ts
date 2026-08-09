@@ -12,4 +12,11 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Уникальная версия сборки — подставляется в service worker для инвалидации кэша
+  vite: {
+    define: {
+      __APP_VERSION__: JSON.stringify(`cenomer-${Date.now()}`),
+    },
+  },
 });
+
