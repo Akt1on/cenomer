@@ -87,11 +87,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.25 }}
             className="flex flex-col items-center">
 
-            {/* Иконка */}
             <div className="mb-8 grid h-28 w-28 place-items-center rounded-[2rem] shadow-lift"
               style={{ backgroundColor: `${s.color}18` }}>
-              <span className="text-6xl">{s.emoji}</span>
+              <s.icon className="h-14 w-14" style={{ color: s.color }} strokeWidth={1.75} />
             </div>
+
 
             {/* Текст */}
             <h2 className="font-display text-3xl font-bold tracking-tight">{s.title}</h2>
