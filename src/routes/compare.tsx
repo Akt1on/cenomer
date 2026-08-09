@@ -13,8 +13,9 @@ import { toast } from "sonner";
 import type { ProductWithOffers } from "@/lib/products.functions";
 
 const compareSchema = z.object({
-  slugs: z.string(), // comma-separated slugs
+  slugs: z.string().catch(""), // список slug через запятую
 });
+
 
 export const Route = createFileRoute("/compare")({
   validateSearch: compareSchema,
