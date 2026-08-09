@@ -145,14 +145,14 @@ export function ProductCard({ product, index = 0, compareMode = false, cartIds }
           </div>
           <div className="flex flex-wrap gap-1 pt-1">
             {product.offers.slice(0, 4).map((o) => (
-              <Link key={o.store_id} to="/store/$slug" params={{ slug: o.store_slug }}
-                onClick={(e) => e.stopPropagation()}
-                className="rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:opacity-80"
+              <span key={o.store_id}
+                className="rounded-md px-1.5 py-0.5 text-[10px] font-medium"
                 style={{ backgroundColor: `${o.brand_color}1a`, color: o.brand_color ?? undefined }}>
                 {o.store_name}
-              </Link>
+              </span>
             ))}
           </div>
+
         </div>
       </Link>
 
