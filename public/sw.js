@@ -3,13 +3,16 @@
  * Стратегия: Network-first для API, Cache-first для статики.
  * Офлайн: показываем кэшированные данные, пока нет сети.
  *
- * ✅ FIX 1.4: CACHE_VERSION заменяется при сборке через vite define
- * ✅ FIX 1.5: /favorites убран из PRECACHE_URLS (требует авторизации → 302)
+ * Версия кэша приходит из query-параметра ?v= при регистрации SW,
+ * поэтому каждая новая сборка получает свежие кэши.
+ * ✅ /favorites не в PRECACHE_URLS (требует авторизации → 302)
  */
 
-const CACHE_VERSION = "__APP_VERSION__";
+const CACHE_VERSION =
+  new URL(self.location.href).searchParams.get("v") || "cenomer-dev";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
+
 
 // Статика которую кэшируем сразу при установке
 // ✅ FIX 1.5: убрали /favorites — она требует авторизации, SW закэширует 302-редирект
