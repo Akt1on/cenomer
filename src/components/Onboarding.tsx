@@ -34,9 +34,13 @@ const STEPS = [
 const ONBOARDING_KEY = "cenomer-onboarding-done";
 
 export function useOnboarding() {
-  const done = typeof window !== "undefined" && localStorage.getItem(ONBOARDING_KEY) === "1";
-  return !done;
+  if (typeof window === "undefined") return false;
+  if (localStorage.getItem(ONBOARDING_KEY) === "1") return false;
+  // Онбординг — мобильный сценарий: на десктопе сразу показываем сайт
+  const isCompact = window.matchMedia("(max-width: 767px)").matches;
+  return isCompact;
 }
+
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
