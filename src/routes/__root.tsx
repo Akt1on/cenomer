@@ -180,9 +180,14 @@ function AppInner() {
     }
   }, []);
 
+  // Онбординг решаем только после гидратации, иначе SSR и клиент расходятся
   const showOnboarding = useOnboarding();
-  const [onboardingDone, setOnboardingDone] = useState(!showOnboarding);
+  const [onboardingDone, setOnboardingDone] = useState(true);
+  useEffect(() => {
+    if (showOnboarding) setOnboardingDone(false);
+  }, [showOnboarding]);
   const queryClient = useQueryClient();
+
   const [pulling, setPulling] = useState(false);
   const [pullProgress, setPullProgress] = useState(0);
 
