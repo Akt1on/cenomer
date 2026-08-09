@@ -136,19 +136,12 @@ export const searchProducts = createServerFn({ method: "GET" })
     // ✅ FIX 4.1: логируем поисковый запрос в search_stats (fire-and-forget)
     if (data.q?.trim()) {
       const q = data.q.trim().toLowerCase();
-      sb.from("search_stats" as any)
-        .upsert({ query: q, count: 1, updated_at: new Date().toISOString() }, {
-          onConflict: "query",
-          ignoreDuplicates: false,
-        })
-        // Supabase не поддерживает INCREMENT в upsert — используем RPC если есть,
-        // иначе просто insert с on conflict update через raw SQL через rpc
-        .then(() => {
-          // Пробуем инкремент через отдельный update (best-effort)
-          sb.rpc("increment_search_stat" as any, { search_query: q }).catch(() => {});
-        })
-        .catch(() => {}); // fire-and-forget, не блокируем ответ
+      // Атомарный инкремент через RPC, fire-and-forget — не блокируем ответ
+      void Promise.resolve(
+        sb.rpc("increment_search_stat", { search_query: q }),
+      ).catch(() => {});
     }
+
 
     let query = sb
       .from("products")
