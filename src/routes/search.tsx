@@ -1,18 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery, useQuery } from "@tanstack/react-query";
+import { queryOptions, useSuspenseQuery, useQuery, useIsFetching } from "@tanstack/react-query";
 import { z } from "zod";
-import { useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { useState, useMemo } from "react";
+import { SlidersHorizontal, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ProductGridSkeleton } from "@/components/Skeletons";
+import { Suspense } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProductCard } from "@/components/ProductCard";
-import { searchProducts } from "@/lib/products.functions";
+import { searchProducts, PAGE_SIZE } from "@/lib/products.functions";
+import { useShoppingList } from "@/lib/shopping-list";
 import { supabase } from "@/integrations/supabase/client";
 
 const searchSchema = z.object({
   q: z.string().optional(),
   category: z.string().optional(),
   promoOnly: z.boolean().optional(),
-  sort: z.enum(["price", "discount", "popular"]).optional(),
+  sort: z.enum(["price", "discount", "name"]).optional(),
+  page: z.number().int().min(1).optional(),
 });
 
 export const Route = createFileRoute("/search")({
@@ -25,10 +29,10 @@ export const Route = createFileRoute("/search")({
         queryFn: () => searchProducts({ data: deps }),
       }),
     ),
-  head: ({ params: _p, loaderData: _l, match: _m }) => ({
+  head: () => ({
     meta: [{ title: "Поиск — Ценомер" }, { name: "description", content: "Сравнение цен на продукты" }],
   }),
-  component: SearchPage,
+  component: () => <Suspense fallback={<div className="min-h-screen bg-background p-4 pt-16"><ProductGridSkeleton count={12} /></div>}><SearchPage /></Suspense>,
   errorComponent: ({ error }) => <div className="p-8 text-center text-destructive">{error.message}</div>,
 });
 
@@ -36,6 +40,10 @@ function SearchPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [showFilters, setShowFilters] = useState(false);
+  const { items } = useShoppingList();
+
+  // ✅ FIX 3.1: вычисляем Set один раз, передаём в ProductCard
+  const cartIds = useMemo(() => new Set(items.map((i) => i.product.id)), [items]);
 
   const { data } = useSuspenseQuery(
     queryOptions({
@@ -50,9 +58,20 @@ function SearchPage() {
     staleTime: 5 * 60_000,
   });
 
+  // ✅ FIX 2.4: показываем оверлей загрузки при смене страницы
+  const isFetching = useIsFetching({ queryKey: ["search"] }) > 0;
+
   function update(patch: Partial<z.infer<typeof searchSchema>>) {
-    navigate({ search: (s: z.infer<typeof searchSchema>) => ({ ...s, ...patch }) });
+    navigate({ search: (s: z.infer<typeof searchSchema>) => ({ ...s, ...patch, page: 1 }) });
   }
+
+  function goToPage(p: number) {
+    navigate({ search: (s: z.infer<typeof searchSchema>) => ({ ...s, page: p }) });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  const currentPage = search.page ?? 1;
+  const totalPages = Math.ceil((data.total ?? 0) / PAGE_SIZE);
 
   const filterPanel = (
     <aside className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-soft">
@@ -84,11 +103,11 @@ function SearchPage() {
           {[
             { v: "price", l: "По цене (дешевле)" },
             { v: "discount", l: "По скидке" },
-            { v: "popular", l: "По названию" },
+            { v: "name", l: "По названию" },
           ].map((o) => (
             <button
               key={o.v}
-              onClick={() => update({ sort: o.v as any })}
+              onClick={() => update({ sort: o.v as "price" | "discount" | "name" })}
               className={`block w-full rounded-lg px-3 py-1.5 text-left text-sm ${(search.sort ?? "price") === o.v ? "bg-primary-soft text-primary font-medium" : "hover:bg-muted"}`}
             >
               {o.l}
@@ -117,9 +136,16 @@ function SearchPage() {
           <div>
             <p className="text-xs text-muted-foreground">Результаты поиска</p>
             <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-              {search.q ? `«${search.q}»` : search.category ? cats?.find((c) => c.slug === search.category)?.name : "Все товары"}
+              {search.q
+                ? `«${search.q}»`
+                : search.category
+                  ? cats?.find((c) => c.slug === search.category)?.name
+                  : "Все товары"}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">Найдено: {data.products.length}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Найдено: {data.total ?? data.products.length}
+              {totalPages > 1 && ` · страница ${currentPage} из ${totalPages}`}
+            </p>
           </div>
           <button
             onClick={() => setShowFilters((v) => !v)}
@@ -141,11 +167,68 @@ function SearchPage() {
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-                {data.products.map((p, i) => (
-                  <ProductCard key={p.id} product={p} index={i} />
-                ))}
-              </div>
+              <>
+                {/* ✅ FIX 2.4: dim-оверлей при подгрузке следующей страницы */}
+                <div className="relative">
+                  {isFetching && (
+                    <div className="absolute inset-0 z-10 flex items-start justify-center bg-background/60 pt-20 backdrop-blur-[1px]">
+                      <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 shadow-soft">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                        <span className="text-sm font-medium">Загрузка...</span>
+                      </div>
+                    </div>
+                  )}
+                  <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 transition-opacity ${isFetching ? "opacity-60" : "opacity-100"}`}>
+                    {data.products.map((p, i) => (
+                      <ProductCard key={p.id} product={p} index={i} cartIds={cartIds} />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Пагинация */}
+                {totalPages > 1 && (
+                  <div className="mt-8 flex items-center justify-center gap-2">
+                    <button
+                      onClick={() => goToPage(currentPage - 1)}
+                      disabled={currentPage <= 1}
+                      className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium transition hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft className="h-4 w-4" /> Назад
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: totalPages }, (_, i) => i + 1)
+                        .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+                        .reduce<(number | "...")[]>((acc, p, idx, arr) => {
+                          if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("...");
+                          acc.push(p);
+                          return acc;
+                        }, [])
+                        .map((p, i) =>
+                          p === "..." ? (
+                            <span key={`ellipsis-${i}`} className="px-2 text-muted-foreground">…</span>
+                          ) : (
+                            <button
+                              key={p}
+                              onClick={() => goToPage(p as number)}
+                              className={`h-9 w-9 rounded-lg text-sm font-medium transition ${currentPage === p ? "bg-primary text-primary-foreground" : "border border-border bg-card hover:bg-muted"}`}
+                            >
+                              {p}
+                            </button>
+                          ),
+                        )}
+                    </div>
+
+                    <button
+                      onClick={() => goToPage(currentPage + 1)}
+                      disabled={currentPage >= totalPages}
+                      className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium transition hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Вперёд <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

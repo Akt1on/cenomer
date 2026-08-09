@@ -7,12 +7,22 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, Suspense, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AuthProvider } from "@/lib/auth-context";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { Toaster } from "sonner";
+import { usePushNotifications } from "@/hooks/use-push-notifications";
+import { useNativePlatform } from "@/hooks/use-native";
+import { useOffline, registerServiceWorker } from "@/hooks/use-offline";
+import { OfflineBanner } from "@/components/OfflineBanner";
+import { UpdateBanner } from "@/components/UpdateBanner";
+import { Onboarding, useOnboarding } from "@/components/Onboarding";
+import { PullIndicator } from "@/hooks/use-pull-to-refresh";
+import { useQueryClient } from "@tanstack/react-query";
+import { BottomNav } from "@/components/BottomNav";
+import { ThemeProvider } from "@/lib/theme";
 
 function NotFoundComponent() {
   return (
@@ -70,53 +80,33 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
-const SITE_DESCRIPTION =
-  "Сравнивайте цены на продукты в Перекрёстке, Пятёрочке, Магните и Ленте. Самая низкая цена за 1 клик. Обновление каждые 6 часов.";
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Ценомер — агрегатор цен на продукты в Москве и МО" },
-      { name: "description", content: SITE_DESCRIPTION },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: "Ценомер" },
+      { name: "theme-color", content: "#fafaf9" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { title: "Ценомер — лучший агрегатор цен на продукты в Москве" },
+      {
+        name: "description",
+        content:
+          "Сравнивайте цены на продукты в Перекрёстке, Пятёрочке, Магните и Ленте. Самая низкая цена за 1 клик.",
+      },
       { name: "theme-color", content: "#16a34a" },
-      { property: "og:site_name", content: "Ценомер" },
-      { property: "og:locale", content: "ru_RU" },
+      { property: "og:title", content: "Ценомер — лучший агрегатор цен на продукты в Москве" },
+      { property: "og:description", content: "Сравнивайте цены на продукты в Перекрёстке, Пятёрочке, Магните и Ленте. Самая низкая цена за 1 клик." },
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "Ценомер — агрегатор цен на продукты в Москве и МО" },
-      { property: "og:description", content: SITE_DESCRIPTION },
+      { name: "twitter:title", content: "Ценомер — лучший агрегатор цен на продукты в Москве" },
+      { name: "twitter:description", content: "Сравнивайте цены на продукты в Перекрёстке, Пятёрочке, Магните и Ленте. Самая низкая цена за 1 клик." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/49843427-29d8-44a5-b271-212947784cb7/id-preview-8a130d09--22797235-15ac-4a59-a761-e73fc6a8b1da.lovable.app-1780521032001.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/49843427-29d8-44a5-b271-212947784cb7/id-preview-8a130d09--22797235-15ac-4a59-a761-e73fc6a8b1da.lovable.app-1780521032001.png" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Ценомер — агрегатор цен на продукты в Москве и МО" },
-      { name: "twitter:description", content: SITE_DESCRIPTION },
     ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap",
-      },
-    ],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "WebSite",
-          name: "Ценомер",
-          url: "https://cenomer.lovable.app",
-          description: SITE_DESCRIPTION,
-          inLanguage: "ru-RU",
-          potentialAction: {
-            "@type": "SearchAction",
-            target: "https://cenomer.lovable.app/search?q={search_term_string}",
-            "query-input": "required name=search_term_string",
-          },
-        }),
-      },
-    ],
+    links: [{ rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -138,14 +128,91 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function AppInner() {
+  const { user } = useAuth();
+  const { isIos } = useNativePlatform();
+  usePushNotifications(user);
+
+  // Регистрируем Service Worker для офлайн-поддержки
+  useEffect(() => { registerServiceWorker(); }, []);
+
+  // Обрабатываем реферальный код из URL при первом открытии
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref) {
+      localStorage.setItem("cenomer-pending-ref", ref.toUpperCase());
+      // Убираем из URL без перезагрузки
+      const clean = window.location.pathname;
+      window.history.replaceState({}, "", clean);
+    }
+  }, []);
+
+  const showOnboarding = useOnboarding();
+  const [onboardingDone, setOnboardingDone] = useState(!showOnboarding);
+  const queryClient = useQueryClient();
+  const [pulling, setPulling] = useState(false);
+  const [pullProgress, setPullProgress] = useState(0);
+
+  useEffect(() => {
+    // Pull-to-refresh
+    let startY: number | null = null;
+    const THRESHOLD = 70;
+
+    function onTouchStart(e: TouchEvent) {
+      if (window.scrollY === 0) startY = e.touches[0].clientY;
+    }
+    function onTouchMove(e: TouchEvent) {
+      if (startY === null || window.scrollY > 0) return;
+      const delta = e.touches[0].clientY - startY;
+      if (delta <= 0) return;
+      setPullProgress(Math.min(delta / THRESHOLD, 1));
+      setPulling(true);
+    }
+    async function onTouchEnd() {
+      if (pullProgress >= 1) {
+        await queryClient.invalidateQueries();
+      }
+      startY = null;
+      setPulling(false);
+      setPullProgress(0);
+    }
+    document.addEventListener("touchstart", onTouchStart, { passive: true });
+    document.addEventListener("touchmove", onTouchMove, { passive: true });
+    document.addEventListener("touchend", onTouchEnd);
+    return () => {
+      document.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [pullProgress, queryClient]);
+
+  if (!onboardingDone) return <Onboarding onDone={() => setOnboardingDone(true)} />;
+
+  return (
+    <>
+      <OfflineBanner />
+      <PullIndicator progress={pullProgress} pulling={pulling} />
+      {isIos && <div className="h-[env(safe-area-inset-top)] bg-background" />}
+      <div className="pb-16 lg:pb-0">
+        <Outlet />
+      </div>
+      <BottomNav />
+      <UpdateBanner />
+      <Toaster position="top-center" richColors closeButton />
+    </>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <Outlet />
-        <Toaster position="top-center" richColors closeButton />
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AppInner />
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

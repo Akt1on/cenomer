@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ExternalLink, Heart, BellRing, Check } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -10,6 +10,9 @@ import { formatRub, discountPercent } from "@/lib/format";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
+import { ProductPageSkeleton } from "@/components/Skeletons";
+import { Suspense } from "react";
+import { hapticSuccess, hapticLight, shareProduct } from "@/hooks/use-native";
 
 export const Route = createFileRoute("/product/$slug")({
   loader: async ({ context, params }) => {
@@ -22,47 +25,20 @@ export const Route = createFileRoute("/product/$slug")({
     if (!data.product) throw notFound();
     return data;
   },
-  head: ({ loaderData }) => {
-    const p = loaderData?.product;
-    if (!p) return { meta: [{ title: "Товар — Ценомер" }] };
-    const title = `${p.name} — цены в Москве от ${p.best_price ? Math.round(p.best_price) + " ₽" : "—"} | Ценомер`;
-    const description = `Сравнение цен на ${p.name} в Перекрёстке, Пятёрочке, Магните и Ленте. ${p.offers.length} магазинов, обновление каждые 6 часов.`;
-    const ldJson = {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      name: p.name,
-      ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}),
-      ...(p.image_url ? { image: p.image_url } : {}),
-      ...(p.offers.length > 0 && p.best_price && p.max_price
-        ? {
-            offers: {
-              "@type": "AggregateOffer",
-              priceCurrency: "RUB",
-              lowPrice: p.best_price,
-              highPrice: p.max_price,
-              offerCount: p.offers.length,
-            },
-          }
-        : {}),
-    };
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: p.name },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "product" },
-        ...(p.image_url
-          ? [
-              { property: "og:image", content: p.image_url },
-              { name: "twitter:image", content: p.image_url },
-            ]
-          : []),
-      ],
-      scripts: [{ type: "application/ld+json", children: JSON.stringify(ldJson) }],
-    };
-  },
-  component: ProductPage,
+  head: ({ loaderData }) => ({
+    meta: loaderData?.product
+      ? [
+          { title: `${loaderData.product.name} — цены в магазинах Москвы | Ценомер` },
+          {
+            name: "description",
+            content: `Сравнение цен на ${loaderData.product.name} в Перекрёстке, Пятёрочке, Магните и Ленте.`,
+          },
+          { property: "og:title", content: loaderData.product.name },
+          { property: "og:image", content: loaderData.product.image_url ?? "" },
+        ]
+      : [{ title: "Товар — Ценомер" }],
+  }),
+  component: () => <Suspense fallback={<ProductPageSkeleton />}><ProductPage /></Suspense>,
   errorComponent: ({ error }) => <div className="p-8 text-center text-destructive">{error.message}</div>,
   notFoundComponent: () => (
     <div className="grid min-h-screen place-items-center p-8 text-center">Товар не найден</div>
@@ -111,16 +87,25 @@ function ProductPage() {
       toast.info("Войдите, чтобы сохранять избранное");
       return;
     }
-    if (isFav) {
-      await supabase.from("favorites").delete().eq("user_id", user.id).eq("product_id", product.id);
-      setIsFav(false);
-      toast.success("Удалено из избранного");
-    } else {
-      await supabase.from("favorites").insert({ user_id: user.id, product_id: product.id });
-      setIsFav(true);
-      toast.success("Добавлено в избранное");
+    const prev = isFav;
+    setIsFav(!prev); // оптимистичное обновление
+    try {
+      if (prev) {
+        const { error } = await supabase.from("favorites").delete().eq("user_id", user.id).eq("product_id", product.id);
+        if (error) throw error;
+        toast.success("Удалено из избранного");
+      hapticLight();
+      } else {
+        const { error } = await supabase.from("favorites").insert({ user_id: user.id, product_id: product.id });
+        if (error) throw error;
+        toast.success("Добавлено в избранное");
+      hapticSuccess();
+      }
+      queryClient.invalidateQueries({ queryKey: ["favorites"] });
+    } catch {
+      setIsFav(prev); // откат при ошибке
+      toast.error("Не удалось обновить избранное");
     }
-    queryClient.invalidateQueries({ queryKey: ["favorites"] });
   }
 
   async function toggleTrack() {
@@ -128,41 +113,63 @@ function ProductPage() {
       toast.info("Войдите, чтобы отслеживать цену");
       return;
     }
-    if (isTracked) {
-      await supabase.from("price_alerts").delete().eq("user_id", user.id).eq("product_id", product.id);
-      setIsTracked(false);
-      toast.success("Отслеживание выключено");
-    } else {
-      await supabase.from("price_alerts").insert({
-        user_id: user.id,
-        product_id: product.id,
-        target_price: product.best_price,
-      });
-      setIsTracked(true);
-      toast.success("Цена отслеживается");
+    const prev = isTracked;
+    setIsTracked(!prev); // оптимистичное обновление
+    try {
+      if (prev) {
+        const { error } = await supabase.from("price_alerts").delete().eq("user_id", user.id).eq("product_id", product.id);
+        if (error) throw error;
+        toast.success("Отслеживание выключено");
+      hapticLight();
+      } else {
+        const { error } = await supabase.from("price_alerts").insert({
+          user_id: user.id,
+          product_id: product.id,
+          target_price: product.best_price,
+        });
+        if (error) throw error;
+        toast.success("Цена отслеживается");
+      hapticSuccess();
+      }
+    } catch {
+      setIsTracked(prev); // откат при ошибке
+      toast.error("Не удалось обновить отслеживание");
     }
   }
 
-  const chartData = useMemo(() => {
-    const map = new Map<string, { date: string; price: number; count: number }>();
+  // Строим данные графика по-магазинно: каждый магазин — отдельная линия
+  const { chartData, chartStores } = useMemo(() => {
+    // Собираем уникальные store_id из истории
+    const storeIds = [...new Set(data.history.map((h) => h.store_id))];
+    // Строим Map: storeId -> Map<date, {sum, count}>
+    const storeMap = new Map<string, Map<string, { sum: number; count: number }>>();
     for (const h of data.history) {
-      const d = new Date(h.recorded_at);
-      const key = d.toISOString().slice(0, 10);
-      const ex = map.get(key);
-      if (ex) {
-        ex.price += h.price;
-        ex.count += 1;
-      } else {
-        map.set(key, { date: key, price: h.price, count: 1 });
-      }
+      const dateKey = new Date(h.recorded_at).toISOString().slice(0, 10);
+      if (!storeMap.has(h.store_id)) storeMap.set(h.store_id, new Map());
+      const dayMap = storeMap.get(h.store_id)!;
+      const ex = dayMap.get(dateKey);
+      if (ex) { ex.sum += h.price; ex.count += 1; }
+      else dayMap.set(dateKey, { sum: h.price, count: 1 });
     }
-    return Array.from(map.values())
-      .map((d) => ({
-        date: d.date.slice(5),
-        price: Math.round(d.price / d.count),
-      }))
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [data.history]);
+    // Собираем все даты
+    const allDates = [...new Set(data.history.map((h) => new Date(h.recorded_at).toISOString().slice(0, 10)))].sort();
+    // Строим итоговый массив для recharts
+    const rows = allDates.map((date) => {
+      const row: Record<string, string | number> = { date: date.slice(5) };
+      for (const sid of storeIds) {
+        const dayData = storeMap.get(sid)?.get(date);
+        if (dayData) row[sid] = Math.round(dayData.sum / dayData.count);
+      }
+      return row;
+    });
+    // Находим названия магазинов из offers (уже загружены)
+    const chartStores = storeIds.map((sid) => ({
+      id: sid,
+      name: product.offers.find((o) => o.store_id === sid)?.store_name ?? sid,
+      color: product.offers.find((o) => o.store_id === sid)?.brand_color ?? "#888",
+    }));
+    return { chartData: rows, chartStores };
+  }, [data.history, product.offers]);
 
   const best = product.offers[0];
   const savings = product.max_price && product.best_price ? product.max_price - product.best_price : 0;
@@ -257,6 +264,12 @@ function ProductPage() {
                   {isTracked ? <Check className="h-4 w-4" /> : <BellRing className="h-4 w-4" />}
                   {isTracked ? "Отслеживается" : "Отслеживать"}
                 </button>
+                <button
+                  onClick={() => shareProduct(product.name, `${window.location.origin}/product/${product.slug}`)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium transition hover:bg-muted"
+                >
+                  <ExternalLink className="h-4 w-4" /> Поделиться
+                </button>
               </div>
             </div>
           </div>
@@ -349,14 +362,19 @@ function ProductPage() {
                       }}
                       formatter={(v: number) => formatRub(v)}
                     />
-                    <Line
-                      type="monotone"
-                      dataKey="price"
-                      stroke="var(--color-primary)"
-                      strokeWidth={2.5}
-                      dot={false}
-                      activeDot={{ r: 5 }}
-                    />
+                    {/* ✅ FIX 5.4: отдельная линия на каждый магазин */}
+                    {chartStores.map((store) => (
+                      <Line
+                        key={store.id}
+                        type="monotone"
+                        dataKey={store.id}
+                        stroke={store.color}
+                        name={store.name}
+                        strokeWidth={2}
+                        dot={false}
+                        activeDot={{ r: 4 }}
+                      />
+                    ))}
                   </LineChart>
                 </ResponsiveContainer>
               </div>
